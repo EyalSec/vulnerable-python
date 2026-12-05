@@ -71,6 +71,8 @@ _HEAD = """<!doctype html>
     border-left:3px solid var(--red);background:rgba(239,95,95,.06);
     border-radius:8px;padding:16px 18px;color:#f0c9c9;font-size:14.5px}
   .danger b{color:var(--red)}
+  .danger.live{border-color:rgba(164,214,127,.45);background:rgba(164,214,127,.08)}
+  .danger.live b{color:var(--green)}
   .runtimes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:34px 0 8px}
   .card{border:1px solid var(--border);background:var(--panel);border-radius:10px;
     padding:18px 20px}
@@ -323,11 +325,44 @@ def _group(rows):
     return grouped
 
 
+# On the public live demo (live=True) the page is read by visitors attacking
+# this copy, not by someone about to run it, so three passages say how THIS
+# copy is used. The lab-only advice stays, addressed to anyone running their own.
+_LIVE_COPY = (
+    ("""    <div class="danger">
+      <b>Do not deploy this.</b> Every route runs attacker-controlled input into a
+      dangerous operation on purpose. Use it only on an isolated lab machine you control.
+      Never expose it to the internet.
+    </div>""",
+     """    <div class="danger live">
+      <b>Safe to attack here.</b> This copy runs under es&#8209;python in a sandbox with no
+      network access, and es&#8209;python stops each attack below on the line that would
+      have run it. Click any attack link to try one. Running a copy of your own? Keep it
+      on an isolated lab machine you control: under plain python3 every route does what
+      the attacker asks.
+    </div>"""),
+    ("""  <p class="sub">Every route below is one vulnerability. GET examples are live links you can
+    click while the app runs. Watch each one land on the dashboard under es-python.</p>""",
+     """  <p class="sub">Every route below is one vulnerability. Click an attack link and
+    es&#8209;python stops it here, live, then shows you the line, the values and where the
+    input came in. The green link under it does the same job safely, and es&#8209;python
+    lets that one run.</p>"""),
+    ("to show runtime taint tracking from source to sink. Isolated lab use only.",
+     "to show runtime taint tracking from source to sink. This copy runs under "
+     "es-python in a sandbox with no network access. Run your own only on an "
+     "isolated lab machine."),
+)
+
+
 def render(groups, cli_demos, source_lines=None, ref="main", live=False):
     """source_lines maps (method, path) to the line in app.py where that
     endpoint's code starts, so each row can link to it."""
     source_lines = source_lines or {}
-    parts = [_HEAD]
+    head, tail = _HEAD, _TAIL
+    if live:
+        for old, new in _LIVE_COPY:
+            head, tail = head.replace(old, new), tail.replace(old, new)
+    parts = [head]
     for group, rows in groups.items():
         parts.append('<div class="grp"><h4>%s</h4>' % esc(group))
         for row in rows:
@@ -340,7 +375,7 @@ def render(groups, cli_demos, source_lines=None, ref="main", live=False):
         for row in rows:
             parts.append(_cli_row(*row, code_url=code_link(ref, row[1])))
         parts.append('</div>')
-    parts.append(_TAIL)
+    parts.append(tail)
     return "".join(parts)
 
 

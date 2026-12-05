@@ -170,3 +170,53 @@ def test_stopped_attack_plain_client_gets_plain_text(client, monkeypatch):
     resp = client.get("/sqli?name=x")
     assert resp.status_code == 403 and resp.mimetype == "text/plain"
     assert resp.get_data(as_text=True).startswith("Stopped by EyalSec es-python.")
+
+
+def _policy_block(*_a, **_k):
+    import urllib.error
+    raise urllib.error.URLError(PermissionError(
+        13, "outbound connection to http://169.254.169.254:80/ blocked by policy"))
+
+
+def test_ssrf_refused_by_the_outbound_policy_is_a_stopped_page(client, monkeypatch):
+    monkeypatch.setattr(demo.urllib.request, "urlopen", _policy_block)
+    resp = client.get("/ssrf?url=http://169.254.169.254/", headers=BROWSER)
+    assert resp.status_code == 403
+    page = resp.get_data(as_text=True)
+    assert "Server-side request forgery" in page and "STOPPED HERE" in page
+    sink_line = demo.VIEW_SOURCE["ssrf"][0] + next(
+        i for i, ln in enumerate(demo.VIEW_SOURCE["ssrf"][1]) if "urlopen(url" in ln)
+    assert 'class="ln hit"><span class="n">%d<' % sink_line in page
+    plain = client.get("/ssrf?url=http://169.254.169.254/")
+    assert plain.status_code == 403
+    assert "blocked by policy" in plain.get_data(as_text=True)
+
+
+def test_ssrf_ordinary_failure_is_still_reported(client, monkeypatch):
+    def refused(*_a, **_k):
+        raise PermissionError(13, "Permission denied")
+    monkeypatch.setattr(demo.urllib.request, "urlopen", refused)
+    resp = client.get("/ssrf?url=http://10.0.0.1/")
+    assert resp.status_code == 200 and resp.get_json()["reached"] is False
+
+
+def test_live_demo_lists_only_routes_it_stops(client, monkeypatch):
+    monkeypatch.setattr(demo, "LIVE_DEMO", True)
+    page = client.get("/", headers=BROWSER).get_data(as_text=True)
+    assert "Never expose it to the internet" not in page
+    assert "Safe to attack here." in page
+    for row in demo.ENDPOINTS:
+        shown = 'class="path">%s<' % row[2] in page
+        assert shown == (row[2] not in demo.LIVE_HIDDEN), row[2]
+    resp = client.get("/format?template=x", headers=BROWSER)
+    assert resp.status_code == 404
+    assert "not part of the live demo" in resp.get_data(as_text=True)
+    assert client.post("/pickle", data=b"x").status_code == 404
+
+
+def test_local_copy_keeps_every_route(client):
+    assert not demo.LIVE_DEMO
+    page = client.get("/", headers=BROWSER).get_data(as_text=True)
+    assert "Never expose it to the internet" in page
+    assert client.get("/format?template=x").status_code == 200
+    assert all(p in {r[2] for r in demo.ENDPOINTS} for p in demo.LIVE_HIDDEN)

@@ -283,12 +283,12 @@ def ssrf():
         with urllib.request.urlopen(url, timeout=4) as resp:  # <-- SINK
             body = resp.read(2048)
     except Exception as exc:
-        # The interesting SSRF targets do NOT return a friendly 200: IMDSv2
-        # answers a tokenless GET with 401, and a closed internal port refuses
-        # the connection outright. Both are still successful forgeries - the
-        # request left this server for an address the attacker chose, which is
-        # exactly what the sink reports. So report the outcome instead of
-        # rendering a 500 that makes a working demo look broken.
+        if _eyalsec_block_message(exc):  # stopped by es-python: Blocked page
+            raise
+        # IMDSv2 answers a tokenless GET with 401 and a closed internal port
+        # refuses outright. Both are still forgeries (the request left for an
+        # address the attacker chose), so report the outcome instead of a 500
+        # that makes a working demo look broken.
         return {"url": url, "reached": False,
                 "error": f"{exc.__class__.__name__}: {exc}",
                 "note": "the outbound connect still happened - the sink fired "
@@ -2109,6 +2109,48 @@ CLI_DEMOS = [
 SOURCE_REF = os.environ.get("VP_SOURCE_REF", "main")
 LIVE_DEMO = os.environ.get("VP_LIVE_DEMO") == "1"
 
+# The public live demo (VP_LIVE_DEMO=1) shows the attacks a visitor can try
+# with one click and watch es-python stop on the page. The routes below stay
+# in the code and run in any copy you start yourself; on the live demo they
+# are left off the page and answer 404. Each needs more than a one-click visit
+# to this sandbox: a library it does not install, a second user or egress for
+# its fixture, a dashboard to read the report in, or (the POST examples) a
+# request body, which a link cannot send.
+LIVE_HIDDEN = frozenset({
+    # POST examples: a link cannot send a request body.
+    "/pickle", "/marshal", "/xxe",
+    # Reported to the dashboard under this sandbox's configuration.
+    "/format", "/import", "/log-forging",
+    "/weak-random", "/credential-exfil", "/secret-disclosure",
+    "/source/env",
+    "/foreign/data/read", "/foreign/data/os-read", "/foreign/data/mmap",
+    "/foreign/data/parent-dir",
+    "/foreign/untrusted/env", "/foreign/untrusted/tainted",
+    # Need egress, or a fixture owned by another user (./setup-foreign.sh).
+    "/source/tls-unverified",
+    "/foreign/other-user", "/foreign/group-writable",
+    "/foreign/data/other-user", "/foreign/data/fifo",
+    # Show what stays silent; that needs a dashboard to read, not a click.
+    "/foreign/controls", "/foreign/explain",
+    # Optional libraries the sandbox does not install.
+    "/adapter/jwt", "/adapter/sqlalchemy", "/adapter/redis",
+})
+
+
+def _live_endpoints():
+    if not LIVE_DEMO:
+        return ENDPOINTS
+    return [row for row in ENDPOINTS if row[2] not in LIVE_HIDDEN]
+
+
+@app.before_request
+def _live_demo_scope():
+    if LIVE_DEMO and request.path in LIVE_HIDDEN:
+        g.live_hidden = True
+        return Response("This example is not part of the live demo. It runs in a copy "
+                        "you start yourself: see How to run on the home page.\n",
+                        status=404, mimetype="text/plain")
+
 
 def _source_line(endpoint):
     fn = app.view_functions.get(endpoint) if endpoint else None
@@ -2169,13 +2211,33 @@ def _block_details(exc, msg):
     }
 
 
+def _eyalsec_block_message(exc):
+    """The report text when ``exc`` is a block es-python made on purpose, else
+    None. Two shapes: the RuntimeError("EyalSec: ...") a raise rule produces
+    at a sink, and the PermissionError(EACCES, "... blocked by policy") its
+    outbound connection policy produces (urllib hands that one over wrapped
+    in a URLError). Matched on the exact shape, never on the base class."""
+    for _ in range(3):
+        if type(exc) is RuntimeError:
+            msg = str(exc)
+            return msg if msg.startswith("EyalSec:") else None
+        if type(exc) is PermissionError:
+            if exc.errno == 13 and str(exc.strerror or "").endswith("blocked by policy"):
+                return str(exc)
+            return None
+        exc = getattr(exc, "reason", None)
+        if exc is None:
+            return None
+    return None
+
+
 @app.errorhandler(InternalServerError)
 def _stopped_by_eyalsec(e):
     """es-python in Protect mode raises RuntimeError("EyalSec: ...") at the
     operation. Say so plainly instead of showing a generic error page."""
     orig = getattr(e, "original_exception", None)
-    msg = str(orig) if orig is not None else ""
-    if isinstance(orig, RuntimeError) and msg.startswith("EyalSec:"):
+    msg = _eyalsec_block_message(orig) if orig is not None else None
+    if msg:
         g.eyalsec_stopped = True
         g.eyalsec_block = _block_details(orig, msg)
         return Response("Stopped by EyalSec es-python.\n" + msg + "\n",
@@ -2224,7 +2286,8 @@ def _open_source_page(resp):
     stopped = bool(getattr(g, "eyalsec_stopped", False))
     if request.endpoint is None:
         body = "There is no page at this address."
-    elif resp.status_code >= 400 and not stopped:
+    elif (resp.status_code >= 400 and not stopped
+          and not getattr(g, "live_hidden", False)):
         body = resp.status
     else:
         body = resp.get_data(as_text=True)[:200000]
@@ -2266,7 +2329,7 @@ CATALOG = {row[2]: row for row in ENDPOINTS}
 @app.get("/")
 def index():
     groups = {}
-    for row in ENDPOINTS:
+    for row in _live_endpoints():
         groups.setdefault(row[0], []).append(row[1:])
     # Rendered in pure Python (see landing.py): markupsafe's compiled speedups
     # are not supported under es-python.

@@ -6,6 +6,17 @@ Notable changes to vulnerable-python. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The live copy (`VP_LIVE_DEMO=1`) shows the attacks a visitor can try with
+  one click and watch es-python stop, and says plainly that this copy is safe
+  to attack. The other
+  routes, listed in `LIVE_HIDDEN`, stay in the code and run in any copy you
+  start yourself; on the live copy they answer 404. Local copies are unchanged.
+- `/ssrf` shows the "Blocked" page when es-python's outbound connection policy
+  refuses the connection, as every other stopped sink does, instead of
+  reporting it as a failed fetch.
+
 ### Added
 
 - A full page for every attack es-python stops, shown in the browser: the

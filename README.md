@@ -7,9 +7,11 @@
 > ## This is open source. The live site at [vp.eyalsec.com](https://vp.eyalsec.com) is this code.
 >
 > **[vp.eyalsec.com](https://vp.eyalsec.com) runs the code in this repository, unchanged,
-> under EyalSec es-python.** Every page on that site has a big yellow banner that
-> links back here, and every endpoint has a **View the code** link to the exact
-> lines that serve it. What you see there is what you can read here.
+> under EyalSec es-python.** Every page on that site links back here, and every
+> endpoint has a **View the code** link to the exact lines that serve it. What you
+> see there is what you can read here. The live site shows the attacks you can try with
+> one click; the rest (`LIVE_HIDDEN` in [`app.py`](app.py)) run in
+> any copy you start yourself.
 >
 > | | |
 > |---|---|
