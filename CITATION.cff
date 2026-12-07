@@ -17,7 +17,7 @@ authors:
     email: eyal@eyalsec.com
 license: MIT
 repository-code: "https://github.com/EyalSec/vulnerable-python"
-url: "https://eyalsec.com/vulnerabilities"
+url: "https://eyalsec.com"
 keywords:
   - application security
   - deliberately vulnerable
