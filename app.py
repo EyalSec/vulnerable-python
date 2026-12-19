@@ -2272,10 +2272,17 @@ def sample_payload(name):
     return Response(data, mimetype="application/octet-stream")
 
 
+@app.get("/robots.txt")
+def robots_txt():
+    """Crawlers may read the landing page; they must not fire the attack links."""
+    return Response("User-agent: *\nAllow: /$\nAllow: /static/\nAllow: /favicon.ico\n"
+                    "Disallow: /\n", mimetype="text/plain")
+
+
 @app.after_request
 def _open_source_page(resp):
     accept = request.headers.get("Accept", "")
-    if (request.endpoint in ("index", "static", "favicon")
+    if (request.endpoint in ("index", "static", "favicon", "robots_txt")
             or "text/html" not in accept
             or resp.direct_passthrough
             or resp.mimetype not in ("text/html", "text/plain", "application/json")

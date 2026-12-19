@@ -24,14 +24,22 @@ _HEAD = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>vulnerable-python — EyalSec open-source demo</title>
+<title>vulnerable-python: a live Python security demo by EyalSec</title>
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" href="/static/icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <meta name="theme-color" content="#111310">
 <meta name="description" content="An open-source, deliberately vulnerable Python app, running under EyalSec es-python. Read every line of its source code.">
-<meta property="og:title" content="vulnerable-python — EyalSec open-source demo">
+<meta property="og:title" content="vulnerable-python: a live Python security demo by EyalSec">
 <meta property="og:description" content="Open source. Every page links to the exact code behind it. Running under EyalSec es-python.">
+<link rel="canonical" href="https://vp.eyalsec.com/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vp.eyalsec.com/">
+<meta property="og:site_name" content="EyalSec">
+<meta property="og:image" content="https://eyalsec.com/static/og/og-cover-v3.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@EyalSec">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <style>
   :root{
     --bg:#111310; --surface:#15170f; --panel:#181a15; --panel2:#1c1e18;
@@ -409,6 +417,7 @@ def response_page(title, body, code_url=None, line=None, live=False, stopped=Fal
              '<link rel="icon" type="image/png" href="/static/icon-192.png" sizes="192x192">'
              '<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">'
              '<meta name="theme-color" content="#111310">'
+             '<meta name="robots" content="noindex">'
              '<style>%s</style>'
              '</head><body>' % (esc(title), _PAGE_CSS),
              '<main><p><a href="/">&larr; All endpoints</a></p>',
